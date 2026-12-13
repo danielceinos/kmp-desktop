@@ -7,17 +7,16 @@ plugins {
 }
 
 kotlin {
-    jvm {
-        compilations.all {
-            @Suppress("DEPRECATION")
-            kotlinOptions.jvmTarget = "17"
-        }
-    }
+    jvm()
 
     sourceSets {
         jvmMain.dependencies {
-            implementation(compose.desktop.currentOs)
-            implementation(compose.material3)
+            implementation("org.jetbrains.compose.runtime:runtime:1.13.0")
+            implementation("org.jetbrains.compose.ui:ui:1.13.0")
+            implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
+            implementation("org.jetbrains.compose.material3:material3:1.13.0")
+            implementation("org.jetbrains.compose.material:material:1.13.0")
+            implementation("com.github.danielceinos.fluxy:fluxy:0.3.3")
         }
     }
 }
