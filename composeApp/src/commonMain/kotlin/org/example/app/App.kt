@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -27,9 +28,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import org.example.app.fluxy.ChatMessage
 import org.example.app.fluxy.ChatState
+import org.example.app.fluxy.MessageType
 
 /**
  * Chat UI. It renders the [ChatState] it receives and reports user intent through
@@ -40,10 +44,17 @@ fun App(state: ChatState, onSend: (String) -> Unit) {
     var inputText by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    // Auto-scroll to the last message when new messages arrive.
-    LaunchedEffect(state.messages.size) {
+    // Auto-scroll to the last message when new messages arrive or content streams in.
+    // Also tracks content length so streaming chunks trigger a scroll.
+    val lastContentLength = state.messages.lastOrNull()?.content?.length
+    LaunchedEffect(state.messages.size, lastContentLength) {
         if (state.messages.isNotEmpty()) {
-            listState.scrollToItem(state.messages.size - 1)
+            // Only auto-scroll if the user is already near the bottom.
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val nearBottom = lastVisible >= state.messages.size - 2
+            if (nearBottom || state.messages.size <= 2) {
+                listState.scrollToItem(state.messages.size - 1)
+            }
         }
     }
 
@@ -58,6 +69,32 @@ fun App(state: ChatState, onSend: (String) -> Unit) {
                 style = MaterialTheme.typography.headlineMedium,
             )
             Spacer(Modifier.height(16.dp))
+
+            // Context usage indicator
+            state.contextTotal?.let { total ->
+                val used = state.contextUsed ?: 0
+                val fraction = if (total > 0) used.toFloat() / total.toFloat() else 0f
+                val percentage = (fraction * 100).toInt()
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = "Contexto: $percentage% ($used/$total tokens)",
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    LinearProgressIndicator(
+                        progress = { fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = if (fraction >= 0.8f) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        },
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
 
             // Messages list
             LazyColumn(
@@ -119,29 +156,59 @@ fun MessageBubble(message: ChatMessage, isStreaming: Boolean) {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = alignment,
     ) {
-        Surface(
-            color = if (isUser) {
+        val containerColor = when (message.type) {
+            MessageType.REASONING -> MaterialTheme.colorScheme.surfaceVariant
+            MessageType.TOOL_CALL -> MaterialTheme.colorScheme.tertiaryContainer
+            MessageType.CONTENT -> if (isUser) {
                 MaterialTheme.colorScheme.primaryContainer
             } else {
                 MaterialTheme.colorScheme.secondaryContainer
-            },
+            }
+        }
+
+        Surface(
+            color = containerColor,
             shape = MaterialTheme.shapes.medium,
             modifier = Modifier.padding(4.dp),
         ) {
-            if (message.content.isEmpty() && !isUser && isStreaming) {
-                // Show loading indicator while the assistant response is being generated.
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .padding(12.dp),
-                    strokeWidth = 2.dp,
-                )
-            } else {
-                Text(
-                    text = message.content,
-                    modifier = Modifier.padding(12.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+            Column(modifier = Modifier.padding(12.dp)) {
+                when (message.type) {
+                    MessageType.REASONING -> {
+                        Text(
+                            text = "💭 Pensamiento",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = message.content,
+                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    MessageType.TOOL_CALL -> {
+                        Text(
+                            text = message.content,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        )
+                    }
+                    MessageType.CONTENT -> {
+                        if (message.content.isEmpty() && !isUser && isStreaming) {
+                            // Show loading indicator while the assistant response is being generated.
+                            CircularProgressIndicator(
+                                modifier = Modifier
+                                    .size(24.dp)
+                                    .padding(12.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        } else {
+                            Text(
+                                text = message.content,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
             }
         }
     }

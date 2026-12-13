@@ -37,14 +37,41 @@ class ChatStore(
         }
 
         reduce<AppendChunkAction> {
-            val lastMessage = state.messages.lastOrNull()
-            if (lastMessage != null && lastMessage.role == "assistant") {
-                val updatedMessages = state.messages.dropLast(1) +
-                    lastMessage.copy(content = lastMessage.content + it.chunk)
-                state.copy(messages = updatedMessages).asNewState()
-            } else {
-                state.asNewState()
+            val updated = when (it.type) {
+                MessageType.REASONING -> {
+                    // Append to the last reasoning message, or start a new one.
+                    val lastReasoning = state.messages.lastOrNull { m -> m.type == MessageType.REASONING }
+                    if (lastReasoning != null) {
+                        val idx = state.messages.indexOfLast { m -> m === lastReasoning }
+                        val list = state.messages.toMutableList()
+                        list[idx] = lastReasoning.copy(content = lastReasoning.content + it.chunk)
+                        list
+                    } else {
+                        state.messages + ChatMessage("assistant", it.chunk, MessageType.REASONING)
+                    }
+                }
+                MessageType.TOOL_CALL -> {
+                    // Each tool call becomes its own message.
+                    val label = it.toolCallName ?: "tool"
+                    state.messages + ChatMessage(
+                        "assistant",
+                        "🔧 $label(${it.chunk})",
+                        MessageType.TOOL_CALL,
+                    )
+                }
+                MessageType.CONTENT -> {
+                    val lastMessage = state.messages.lastOrNull()
+                    if (lastMessage != null && lastMessage.role == "assistant" &&
+                        lastMessage.type == MessageType.CONTENT
+                    ) {
+                        state.messages.dropLast(1) +
+                            lastMessage.copy(content = lastMessage.content + it.chunk)
+                    } else {
+                        state.messages + ChatMessage("assistant", it.chunk, MessageType.CONTENT)
+                    }
+                }
             }
+            state.copy(messages = updated).asNewState()
         }
 
         reduce<ResponseCompletedAction> {
@@ -57,6 +84,10 @@ class ChatStore(
 
         reduce<ClearErrorAction> {
             state.copy(error = null).asNewState()
+        }
+
+        reduce<ContextUpdateAction> {
+            state.copy(contextTotal = it.totalTokens, contextUsed = it.usedTokens).asNewState()
         }
     }
 }

@@ -12,11 +12,14 @@ import org.example.app.fluxy.ChatStore
 import org.example.app.fluxy.SendMessageAction
 
 fun main() = application {
+    // Start the Qwen Code daemon and keep it alive for the app's lifetime.
+    val daemon = remember { QwenDaemon() }
+    Runtime.getRuntime().addShutdownHook(Thread { daemon.stop() })
+
     // Fluxy wiring lives on the JVM side. The dispatcher owns the stores and
     // delivers every dispatched action to them.
-    
     val dispatcher = remember { Dispatcher() }
-    val controller = remember { ChatController(dispatcher) }
+    val controller = remember { ChatController(dispatcher, daemon) }
     val chatStore = remember { ChatStore(controller) }
 
     // Configuring the store list runs each store's init() exactly once.
