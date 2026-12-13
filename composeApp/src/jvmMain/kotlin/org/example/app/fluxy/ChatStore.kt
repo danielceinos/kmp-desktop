@@ -41,14 +41,17 @@ class ChatStore(
         reduce<AppendChunkAction> {
             val updated = when (it.type) {
                 MessageType.REASONING -> {
-                    // Append to the last reasoning message, or start a new one.
-                    val lastReasoning = state.messages.lastOrNull { m -> m.type == MessageType.REASONING }
-                    if (lastReasoning != null) {
-                        val idx = state.messages.indexOfLast { m -> m === lastReasoning }
+                    // Check if the LAST message is a reasoning message.
+                    // If yes, append to it (same reasoning block).
+                    // If no (tool call or content in between), start a new reasoning block.
+                    val lastMessage = state.messages.lastOrNull()
+                    if (lastMessage != null && lastMessage.type == MessageType.REASONING) {
                         val list = state.messages.toMutableList()
-                        list[idx] = lastReasoning.copy(content = lastReasoning.content + it.chunk)
+                        val idx = state.messages.lastIndex
+                        list[idx] = lastMessage.copy(content = lastMessage.content + it.chunk)
                         list
                     } else {
+                        // New reasoning block after a tool call or content.
                         state.messages + ChatMessage("assistant", it.chunk, MessageType.REASONING)
                     }
                 }
