@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import org.example.app.fluxy.ChatMessage
 import org.example.app.fluxy.ChatState
+import org.example.app.fluxy.ContextUsage
 import org.example.app.fluxy.MessageType
 
 /**
@@ -74,8 +75,8 @@ fun App(state: ChatState, onSend: (String) -> Unit) {
             // Context usage indicator
             state.contextTotal?.let { total ->
                 val used = state.contextUsed ?: 0
-                val fraction = if (total > 0) used.toFloat() / total.toFloat() else 0f
-                val percentage = (fraction * 100).toInt()
+                val fraction = ContextUsage.fraction(state.contextUsed, total)
+                val percentage = ContextUsage.percentage(state.contextUsed, total)
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -87,7 +88,7 @@ fun App(state: ChatState, onSend: (String) -> Unit) {
                     LinearProgressIndicator(
                         progress = { fraction },
                         modifier = Modifier.fillMaxWidth(),
-                        color = if (fraction >= 0.8f) {
+                        color = if (ContextUsage.isHighUsage(fraction)) {
                             MaterialTheme.colorScheme.error
                         } else {
                             MaterialTheme.colorScheme.primary

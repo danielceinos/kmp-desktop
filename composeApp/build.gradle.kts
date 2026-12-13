@@ -18,6 +18,12 @@ kotlin {
             implementation("org.jetbrains.compose.material:material:1.13.0")
             implementation("com.github.danielceinos.fluxy:fluxy:0.3.3")
         }
+        
+        jvmTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(kotlin("test-junit"))
+            implementation("io.mockk:mockk:1.14.3")
+        }
     }
 }
 
