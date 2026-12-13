@@ -10,8 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -102,8 +103,8 @@ fun App(state: ChatState, onSend: (String) -> Unit) {
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(state.messages) { message ->
-                    MessageBubble(message, state.isStreaming)
+                itemsIndexed(state.messages) { index, message ->
+                    MessageBubble(message, state.isStreaming, index)
                 }
             }
 
@@ -148,7 +149,7 @@ fun App(state: ChatState, onSend: (String) -> Unit) {
 }
 
 @Composable
-fun MessageBubble(message: ChatMessage, isStreaming: Boolean) {
+fun MessageBubble(message: ChatMessage, isStreaming: Boolean, messageIndex: Int) {
     val isUser = message.role == "user"
     val alignment = if (isUser) Alignment.End else Alignment.Start
 
@@ -174,17 +175,32 @@ fun MessageBubble(message: ChatMessage, isStreaming: Boolean) {
             Column(modifier = Modifier.padding(12.dp)) {
                 when (message.type) {
                     MessageType.REASONING -> {
-                        Text(
-                            text = "💭 Pensamiento",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = message.content,
-                            style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        // Track expanded state per reasoning message.
+                        var expanded by remember(messageIndex) { mutableStateOf(false) }
+                        
+                        // Clickable header to toggle expanded state.
+                        Row(
+                            modifier = Modifier
+                                .clickable { expanded = !expanded }
+                                .fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = if (expanded) "💭 Pensamiento (▼)" else "💭 Pensamiento (▶)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        
+                        // Show content only when expanded.
+                        if (expanded) {
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = message.content,
+                                style = MaterialTheme.typography.bodySmall.copy(fontStyle = FontStyle.Italic),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                     MessageType.TOOL_CALL -> {
                         Text(
