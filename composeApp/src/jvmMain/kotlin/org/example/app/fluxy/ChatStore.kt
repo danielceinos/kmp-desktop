@@ -24,9 +24,11 @@ class ChatStore(
 
     override fun init() {
         reduce<SendMessageAction> {
+            // Create user message and an empty reasoning message for this turn.
+            // The reasoning message will be populated as reasoning chunks arrive.
             val newMessages = state.messages +
                 ChatMessage("user", it.text) +
-                ChatMessage("assistant", "")
+                ChatMessage("assistant", "", MessageType.REASONING)
             
             // Invoke controller with the new messages
             scope.launch {
