@@ -7,32 +7,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.hoopcarpool.fluxy.Dispatcher
-import org.example.app.fluxy.CounterStore
-import org.example.app.fluxy.DecrementAction
-import org.example.app.fluxy.IncrementAction
+import org.example.app.fluxy.ChatController
+import org.example.app.fluxy.ChatStore
+import org.example.app.fluxy.SendMessageAction
 
 fun main() = application {
     // Fluxy wiring lives on the JVM side. The dispatcher owns the stores and
     // delivers every dispatched action to them.
-    val store = remember { CounterStore() }
+    
     val dispatcher = remember { Dispatcher() }
+    val controller = remember { ChatController(dispatcher) }
+    val chatStore = remember { ChatStore(controller) }
 
     // Configuring the store list runs each store's init() exactly once.
-    LaunchedEffect(store, dispatcher) {
-        dispatcher.stores = listOf(store)
+    LaunchedEffect(chatStore, dispatcher) {
+        dispatcher.stores = listOf(chatStore)
     }
 
     // The UI observes the store's state flow. Any reducer change re-renders the app.
-    val state by store.flow().collectAsState(initial = store.state)
+    val state by chatStore.flow().collectAsState(initial = chatStore.state)
 
     Window(
         onCloseRequest = ::exitApplication,
-        title = "KMP Desktop",
+        title = "Chat IA Local",
     ) {
         App(
             state = state,
-            onIncrement = { dispatcher.dispatch(IncrementAction()) },
-            onDecrement = { dispatcher.dispatch(DecrementAction()) },
+            onSend = { text ->
+                // UI only dispatches the action. The store will invoke the controller.
+                dispatcher.dispatch(SendMessageAction(text))
+            },
         )
     }
 }
